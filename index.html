@@ -35,7 +35,9 @@ textarea{font:inherit;padding:14px;border-radius:14px;border:2px solid #dfe2f3;w
 <main id="app">Signing you in…</main>
 <button id="dot" aria-label="Admin login"></button>
 <div id="viewer" hidden><button id="close">Close</button><div id="pages"></div><div id="mark"></div></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+<script>window.NAMSA_MANUAL=true</script>
+<script src="namsa-sso.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
 <script>
@@ -43,7 +45,7 @@ textarea{font:inherit;padding:14px;border-radius:14px;border:2px solid #dfe2f3;w
 const CONFIG={SUPABASE_URL:"https://xhiycszsojnbywfhvjiy.supabase.co",SUPABASE_KEY:"sb_publishable_2vaJ-l0aMg3B0OE2qSux3A_9SK0WdPV",PORTAL_URL:"https://namsapu.com/"};
 const DEMO=CONFIG.SUPABASE_URL.includes("YOUR-");
 if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-const db=DEMO?demoDb():supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_KEY,{auth:{storage:sessionStorage}});
+const db=DEMO?demoDb():NamsaSSO.init();
 const $=s=>document.querySelector(s), app=$("#app"), NAMES={nursing:"Nurse",midwifery:"Midwife"};
 let me, isAdmin=false;
 const el=(tag,text,cls,fn)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;if(fn)e.onclick=fn;return e};
@@ -66,18 +68,11 @@ async function start(){
   const q=new URLSearchParams(location.search), code=q.get("code"), sid=q.get("sid");
   history.replaceState(null,"",location.pathname);
   if(DEMO){if(!code)me={full_name:"Preview Student",student_id:"DEMO-001"};return front()}
-  let {data:{session}}=await db.auth.getSession();
-  if(session&&(code||(sid&&sid!==session.user.app_metadata.student_id))){await db.auth.signOut();session=null}
-  if(code){
-    const {data,error}=await db.functions.invoke("namsa-sso-exchange",{body:{code}});
-    const r=error?{error}:await db.auth.verifyOtp({token_hash:data.token_hash,type:"email"});
-    if(r.error)return toPortal("Sign-in failed or the link expired");
-    session=r.data.session;
-  }
-  if(session){
-    if(session.user.app_metadata.student_id)me=session.user.app_metadata;
-    else isAdmin=(await db.rpc("is_admin")).data===true;
-  }
+  const {data:{session}}=await db.auth.getSession();
+  if(session&&session.user.app_metadata.student_id){
+    try{const s=await NamsaSSO.requireStudent();me={student_id:s.label,full_name:s.name||s.label};$("#who").textContent=me.full_name+" ("+me.student_id+")"}
+    catch(e){return}
+  }else if(session)isAdmin=(await db.rpc("is_admin")).data===true;
   isAdmin?dashboard():front();
 }
 async function front(msg){
