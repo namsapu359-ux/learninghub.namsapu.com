@@ -40,7 +40,7 @@ textarea{font:inherit;padding:14px;border-radius:14px;border:2px solid #dfe2f3;w
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
 <script>
 // PUT YOUR SUPABASE DETAILS HERE (publishable key only)
-const CONFIG={SUPABASE_URL:"https://xhiycszsojnbywfhvjiy.supabase.co",SUPABASE_KEY:"sb_publishable_2vaJ-l0aMg3B0OE2qSux3A_9SK0WdPV",PORTAL_URL:"https://YOUR-MAIN-PORTAL"};
+const CONFIG={SUPABASE_URL:"https://xhiycszsojnbywfhvjiy.supabase.co",SUPABASE_KEY:"sb_publishable_2vaJ-l0aMg3B0OE2qSux3A_9SK0WdPV",PORTAL_URL:"https://namsapu.com/"};
 const DEMO=CONFIG.SUPABASE_URL.includes("YOUR-");
 if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 const db=DEMO?demoDb():supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_KEY,{auth:{storage:sessionStorage}});
