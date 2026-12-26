@@ -1,0 +1,223 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>NAMSA-PU Learning Hub</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14123a;--teal:#00897b;--plum:#a0307e;--gold:#ffc53d}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;background:#eef1fb;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+header{background:radial-gradient(circle at 85% 0,#a0307e 0,transparent 55%),radial-gradient(circle at 0 100%,#00897b 0,transparent 60%),var(--ink);color:#fff;padding:36px 22px 70px;text-align:center}
+header h1{margin:0 auto 12px;max-width:640px;font:700 clamp(1.9rem,7vw,3rem)/1.1 Fraunces,Georgia,serif}
+header svg{width:100%;max-width:420px;height:40px;stroke:var(--gold);fill:none;stroke-width:3;stroke-dasharray:700;animation:beat 2.4s ease-out both}
+@keyframes beat{from{stroke-dashoffset:700}to{stroke-dashoffset:0}}
+#who:not(:empty){display:inline-block;margin-top:8px;padding:6px 16px;border-radius:30px;background:#ffffff22}
+main{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:680px;margin:-42px auto 30px;padding:24px;background:#fff;border-radius:24px;box-shadow:0 20px 50px #14123a26;width:calc(100% - 24px)}
+main>*{grid-column:1/-1;margin:0}h2,h3{font-family:Fraunces,Georgia,serif;text-align:center}
+button,input,select{font:inherit;padding:14px;border-radius:14px;border:2px solid #dfe2f3;width:100%;background:#fff;color:var(--ink)}
+button{cursor:pointer;font-weight:600;transition:transform .15s}button:active{transform:scale(.97)}:focus-visible{outline:3px solid var(--gold)}
+.nursing,.midwifery{text-align:left;border:0;color:#fff;background:linear-gradient(135deg,#005f73,var(--teal))}
+.midwifery{background:linear-gradient(135deg,#5b1a6e,var(--plum))}
+.go{background:var(--gold);border:0}
+.pick{grid-column:auto;min-height:170px;font:700 1.6rem Fraunces,Georgia,serif;display:flex;flex-direction:column;justify-content:flex-end}
+.pick::before{font-size:3rem;content:"🩺";margin-bottom:auto}.pick.midwifery::before{content:"🤱🏾"}
+.lvl{grid-column:auto;min-height:100px;text-align:center;font-size:1.3rem}
+input,select{-webkit-user-select:text;user-select:text}
+#viewer{position:fixed;inset:0;background:#14123a;overflow:auto;padding:10px}#viewer canvas,.sample{width:100%;max-width:800px;display:block;margin:10px auto;border-radius:6px}
+.sample{background:#fff;padding:40px 24px;min-height:70vh}
+#mark{position:fixed;inset:0;pointer-events:none;display:flex;flex-wrap:wrap;align-content:space-around;justify-content:space-around;overflow:hidden;opacity:.18;color:#c00;font-weight:700}
+#mark span{transform:rotate(-30deg);margin:40px 10px}
+.hide #viewer{filter:blur(30px)}[hidden]{display:none!important}@media print{body{display:none}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#dot{position:fixed;right:6px;bottom:calc(6px + env(safe-area-inset-bottom,0px));width:44px;height:44px;padding:0;border:0;background:none}
+#dot::after{content:"";display:block;width:12px;height:12px;margin:auto;border-radius:50%;background:var(--ink)}
+textarea{font:inherit;padding:14px;border-radius:14px;border:2px solid #dfe2f3;width:100%;min-height:110px;-webkit-user-select:text;user-select:text}
+.study{font:700 2rem Fraunces,Georgia,serif;padding:28px}.note{background:#fff6dc;border-left:6px solid var(--gold);border-radius:10px;padding:14px;margin:8px 0;white-space:pre-wrap}
+</style></head><body>
+<header><h1>Welcome to the Learning Hub of NAMSA PU</h1><svg viewBox="0 0 420 40" aria-hidden="true"><path d="M0 20H130l12-10 12 20 16-28 18 36 14-18h20l10-8 10 8H420"/></svg><br><div id="who"></div></header>
+<main id="app">Signing you in…</main>
+<button id="dot" aria-label="Admin login"></button>
+<div id="viewer" hidden><button id="close">Close</button><div id="pages"></div><div id="mark"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<script>
+// PUT YOUR SUPABASE DETAILS HERE (publishable key only)
+const CONFIG={SUPABASE_URL:"https://xhiycszsojnbywfhvjiy.supabase.co",SUPABASE_KEY:"sb_publishable_2vaJ-l0aMg3B0OE2qSux3A_9SK0WdPV",PORTAL_URL:"https://YOUR-MAIN-PORTAL"};
+const DEMO=CONFIG.SUPABASE_URL.includes("YOUR-");
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+const db=DEMO?demoDb():supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_KEY,{auth:{storage:sessionStorage}});
+const $=s=>document.querySelector(s), app=$("#app"), NAMES={nursing:"Nurse",midwifery:"Midwife"};
+let me, isAdmin=false;
+const el=(tag,text,cls,fn)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;if(fn)e.onclick=fn;return e};
+const screen=(title,...items)=>app.replaceChildren(el("h2",title),...items);
+const toPortal=msg=>{const a=el("a","Go to the main portal");a.href=CONFIG.PORTAL_URL;screen(msg,a)};
+async function logout(msg){closeViewer();isAdmin=false;me=null;$("#who").textContent="";await db.auth.signOut();front(msg)}
+
+// sample data, shown only until real Supabase details are added
+function demoDb(){
+  const rows=["nursing","midwifery"].flatMap(p=>[100,200,300,400].flatMap(l=>["slides","past"].map(k=>({program:p,level:l,kind:k,course:"Sample course "+l,title:k==="slides"?"Sample lecture 1":"Sample past paper",path:"x.pdf"}))));
+  const notes=[{id:1,body:"Sample announcement: exams start soon. Prepare early."}];
+  const query=list=>({select:()=>query(list),eq:(k,v)=>query(list.filter(r=>r[k]===v)),order:async()=>({data:list})});
+  return {from:t=>query(t==="materials"?rows:notes),auth:{signOut:async()=>{}}};
+}
+const back=fn=>el("button","Back","",fn);
+const field=(ph,type="text")=>{const i=document.createElement(type==="area"?"textarea":"input");if(type!=="area")i.type=type;i.placeholder=ph;i.setAttribute("aria-label",ph);return i};
+const select=(label,o)=>{const s=document.createElement("select");s.setAttribute("aria-label",label);s.add(new Option(label,""));o.forEach(([v,t])=>s.add(new Option(t,v)));return s};
+
+async function start(){
+  const q=new URLSearchParams(location.search), code=q.get("code"), sid=q.get("sid");
+  history.replaceState(null,"",location.pathname);
+  if(DEMO){if(!code)me={full_name:"Preview Student",student_id:"DEMO-001"};return front()}
+  let {data:{session}}=await db.auth.getSession();
+  if(session&&(code||(sid&&sid!==session.user.app_metadata.student_id))){await db.auth.signOut();session=null}
+  if(code){
+    const {data,error}=await db.functions.invoke("namsa-sso-exchange",{body:{code}});
+    const r=error?{error}:await db.auth.verifyOtp({token_hash:data.token_hash,type:"email"});
+    if(r.error)return toPortal("Sign-in failed or the link expired");
+    session=r.data.session;
+  }
+  if(session){
+    if(session.user.app_metadata.student_id)me=session.user.app_metadata;
+    else isAdmin=(await db.rpc("is_admin")).data===true;
+  }
+  isAdmin?dashboard():front();
+}
+async function front(msg){
+  const board=el("div","","");
+  screen(msg||"Ready to learn?",el("button","Study","go study",details),el("h3","Announcements"),board);
+  const {data,error}=await db.from("announcements").select("*").order("created_at",{ascending:false});
+  if(error)return board.append(el("p","Could not load announcements."));
+  board.append(...(data.length?data.map(n=>el("p",n.body,"note")):[el("p","No announcements yet.")]));
+}
+function details(){
+  if(!me)return toPortal("Open the hub from the main portal to study");
+  const name=field("Full name"), id=field("Student ID");
+  name.value=me.full_name;id.value=me.student_id;
+  name.oninput=id.oninput=()=>logout("Signed out: your details were changed");
+  screen("Confirm it's you",name,id,el("button","Continue","go",home),back(()=>front()));
+}
+function home(){
+  screen("Who are you?",...Object.entries(NAMES).map(([k,n])=>el("button",n,k+" pick",()=>levels(k))),back(()=>isAdmin?dashboard():front()));
+}
+function levels(p){
+  screen("Choose your level",...[100,200,300,400].map(l=>el("button","Level "+l,p+" lvl",()=>courses(p,l))),back(home));
+}
+async function courses(p,l){
+  const {data,error}=await db.from("materials").select("*").eq("program",p).eq("level",l).order("course");
+  if(error)return screen("Could not load courses",back(()=>levels(p)));
+  const names=[...new Set(data.map(m=>m.course))];
+  screen(NAMES[p]+", level "+l,...(names.length?names.map(c=>el("button",c,p,()=>files(p,l,c,data.filter(m=>m.course===c)))):[el("p","No courses uploaded yet.")]),back(()=>levels(p)));
+}
+function files(p,l,course,list){
+  const items=[];
+  for(const [kind,label] of [["slides","Slides"],["past","Past questions"]]){
+    items.push(el("h3",label));
+    const found=list.filter(m=>m.kind===kind);
+    if(!found.length)items.push(el("p","Nothing here yet."));
+    found.forEach(m=>{
+      items.push(el("button",m.title,p,()=>read(m)));
+      if(isAdmin&&!DEMO)items.push(el("button","Delete "+m.title,"",async()=>{
+        if(!confirm("Delete permanently?"))return;
+        const r=await db.storage.from("materials").remove([m.path]);
+        if(!r.error)await db.from("materials").delete().eq("id",m.id);
+        courses(p,l)}));
+    });
+  }
+  screen(course,...items,back(()=>courses(p,l)));
+}
+let openId=0;
+async function read(m){
+  const id=++openId, box=$("#pages");
+  box.textContent="Opening…";$("#viewer").hidden=false;
+  const stamp=me?me.full_name+" "+me.student_id:"NAMSA-PU admin";
+  $("#mark").replaceChildren(...Array.from({length:24},()=>el("span",stamp)));
+  if(DEMO){box.replaceChildren(el("div",m.title+". Your uploaded pages will appear here.","sample"));return}
+  try{
+    const {data,error}=await db.storage.from("materials").download(m.path);
+    if(error)throw error;
+    const buf=await data.arrayBuffer();
+    if(id!==openId)return;
+    if(m.path.endsWith(".docx")){
+      const doc=el("div","","sample");
+      doc.innerHTML=(await mammoth.convertToHtml({arrayBuffer:buf})).value;
+      doc.querySelectorAll("a").forEach(a=>a.removeAttribute("href"));
+      if(id===openId)box.replaceChildren(doc);
+      return;
+    }
+    const pdf=await pdfjsLib.getDocument({data:buf,isEvalSupported:false}).promise;
+    box.textContent="";
+    for(let n=1;n<=pdf.numPages&&id===openId;n++){
+      const page=await pdf.getPage(n), vp=page.getViewport({scale:1.6}), c=document.createElement("canvas");
+      c.width=vp.width;c.height=vp.height;box.append(c);
+      await page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;
+    }
+  }catch(e){box.textContent="Could not open this file. Close and try again."}
+}
+function closeViewer(){openId++;$("#viewer").hidden=true;$("#pages").textContent=""}
+$("#close").onclick=closeViewer;
+
+function adminLogin(){
+  if(isAdmin)return dashboard();
+  const email=field("Admin email","email"), pass=field("Password","password"), msg=el("p",DEMO?"Preview mode: tap Log in to look around.":"");
+  screen("Admin login",email,pass,el("button","Log in","go",async()=>{
+    if(!DEMO){
+      const {error}=await db.auth.signInWithPassword({email:email.value.trim(),password:pass.value});
+      if(error)return msg.textContent="Wrong email or password.";
+      me=null;$("#who").textContent="";
+      if((await db.rpc("is_admin")).data!==true){await db.auth.signOut();return msg.textContent="This account is not an admin."}
+    }
+    isAdmin=true;dashboard();
+  }),msg,back(()=>front()));
+}
+function dashboard(){
+  screen("Welcome, admin",el("button","Upload course material","go",upload),el("button","Post an announcement","",announce),el("button","View or delete materials","",home),el("button","Log out","",()=>logout()));
+}
+function upload(){
+  const prog=select("Nursing or midwifery?",[["nursing","Nursing"],["midwifery","Midwifery"]]);
+  const level=select("Which class?",[100,200,300,400].map(l=>[l,"Level "+l]));
+  const kind=select("Slides or past question?",[["slides","Slides"],["past","Past question"]]);
+  const type=select("File type?",[["pdf","PDF"],["docx","Word (.docx)"]]);
+  const course=field("Select or type the course"), title=field("Title, e.g. Lecture 1"), file=field("File","file");
+  const list=document.createElement("datalist");list.id="courses";course.setAttribute("list","courses");
+  prog.onchange=level.onchange=async()=>{
+    if(!prog.value||!level.value)return;
+    const {data}=await db.from("materials").select("course").eq("program",prog.value).eq("level",+level.value).order("course");
+    list.replaceChildren(...[...new Set((data||[]).map(m=>m.course))].map(c=>new Option(c)));
+  };
+  type.onchange=()=>{file.value="";file.accept=type.value?"."+type.value:""};
+  const msg=el("p","");
+  const send=el("button","Upload","go",async()=>{
+    const f=file.files[0];
+    if(![prog,level,kind,type,course,title].every(x=>x.value.trim())||!f)return msg.textContent="Fill in every box and choose a file.";
+    if(!f.name.toLowerCase().endsWith("."+type.value))return msg.textContent="That file does not match the file type you chose.";
+    if(DEMO)return msg.textContent="Preview mode: connect Supabase to upload.";
+    send.disabled=true;msg.textContent="Uploading…";
+    const path=prog.value+"/"+level.value+"/"+crypto.randomUUID()+"."+type.value;
+    const mime=type.value==="pdf"?"application/pdf":"application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    let {error}=await db.storage.from("materials").upload(path,f,{contentType:mime});
+    if(!error)({error}=await db.from("materials").insert({program:prog.value,level:+level.value,kind:kind.value,course:course.value.trim(),title:title.value.trim(),path}));
+    msg.textContent=error?"Upload failed: "+error.message:"Uploaded.";send.disabled=false;
+  });
+  screen("Upload material",prog,level,kind,type,course,list,title,file,send,msg,back(dashboard));
+}
+async function announce(){
+  const text=field("Write your message","area"), msg=el("p",""), old=el("div","");
+  screen("Announcements",text,el("button","Post","go",async()=>{
+    if(!text.value.trim())return;
+    if(DEMO)return msg.textContent="Preview mode: connect Supabase to post.";
+    const {error}=await db.from("announcements").insert({body:text.value.trim()});
+    error?msg.textContent="Could not post: "+error.message:announce();
+  }),msg,old,back(dashboard));
+  const {data}=await db.from("announcements").select("*").order("created_at",{ascending:false});
+  (data||[]).forEach(n=>old.append(el("p",n.body,"note"),el("button","Delete message","",async()=>{
+    if(DEMO)return;
+    await db.from("announcements").delete().eq("id",n.id);announce()})));
+}
+
+$("#dot").onclick=()=>adminLogin();
+// deterrents only: browsers cannot block screenshots or screen recording
+["contextmenu","copy","cut","dragstart"].forEach(t=>addEventListener(t,e=>e.preventDefault()));
+addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&"spcu".includes(e.key.toLowerCase()))e.preventDefault()});
+addEventListener("blur",()=>document.body.classList.add("hide"));
+addEventListener("focus",()=>document.body.classList.remove("hide"));
+document.addEventListener("visibilitychange",()=>document.body.classList.toggle("hide",document.hidden));
+start();
+</script></body></html>
