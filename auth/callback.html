@@ -57,8 +57,8 @@ const HOME_URL     = "../index.html";
       if (!ok && !document.referrer && !(anc && anc.length) && window.parent !== window) ok = true;
       if (!ok) throw new Error("Please open the Learning Hub from the NAMSA-PU portal.");
 
-      // sessionStorage, the same place index.html looks for the session
-      const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storage: sessionStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+      // same default storage as namsa-sso.js
+      const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
       await sb.auth.signOut({ scope: "local" });   // never keep the previous student
 
       say("Asking the Learning Hub server…");
