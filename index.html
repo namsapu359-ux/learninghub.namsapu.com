@@ -51,7 +51,7 @@ let me, isAdmin=false;
 const el=(tag,text,cls,fn)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;if(fn)e.onclick=fn;return e};
 const screen=(title,...items)=>app.replaceChildren(el("h2",title),...items);
 const toPortal=msg=>{const a=el("a","Go to the main portal");a.href=CONFIG.PORTAL_URL;screen(msg,a)};
-async function logout(msg){closeViewer();isAdmin=false;me=null;$("#who").textContent="";await db.auth.signOut();front(msg)}
+async function logout(msg){closeViewer();if(!DEMO&&me&&!isAdmin)await db.rpc("release_session");isAdmin=false;me=null;$("#who").textContent="";await db.auth.signOut();front(msg)}
 
 // sample data, shown only until real Supabase details are added
 function demoDb(){
@@ -64,13 +64,21 @@ const back=fn=>el("button","Back","",fn);
 const field=(ph,type="text")=>{const i=document.createElement(type==="area"?"textarea":"input");if(type!=="area")i.type=type;i.placeholder=ph;i.setAttribute("aria-label",ph);return i};
 const select=(label,o)=>{const s=document.createElement("select");s.setAttribute("aria-label",label);s.add(new Option(label,""));o.forEach(([v,t])=>s.add(new Option(t,v)));return s};
 
+const IN_USE="This student ID is already signed in on another device";
+function deviceId(){let d=localStorage.getItem("hub-device");if(!d){d=crypto.randomUUID();localStorage.setItem("hub-device",d)}return d}
+async function claim(){return (await db.rpc("claim_session",{p_device:deviceId()})).data}
+async function kick(){closeViewer();me=null;$("#who").textContent="";await db.auth.signOut({scope:"local"});toPortal(IN_USE)}
+setInterval(async()=>{if(!DEMO&&me&&!isAdmin&&await claim()===false)kick()},30000);
 async function start(){
   const q=new URLSearchParams(location.search), code=q.get("code"), sid=q.get("sid");
   history.replaceState(null,"",location.pathname);
   if(DEMO){if(!code)me={full_name:"Preview Student",student_id:"DEMO-001"};return front()}
   const {data:{session}}=await db.auth.getSession();
   if(session&&session.user.app_metadata.student_id){
-    try{const s=await NamsaSSO.requireStudent();me={student_id:s.label,full_name:s.name||s.label};$("#who").textContent=me.full_name+" ("+me.student_id+")"}
+    try{const s=await NamsaSSO.requireStudent();me={student_id:s.label,full_name:s.name||s.label};
+      const got=await claim();
+      if(got===false)return kick();
+      if(got!==true)return toPortal("Could not check your sign-in. Try again");$("#who").textContent=me.full_name+" ("+me.student_id+")"}
     catch(e){return}
   }else if(session)isAdmin=(await db.rpc("is_admin")).data===true;
   isAdmin?dashboard():front();
